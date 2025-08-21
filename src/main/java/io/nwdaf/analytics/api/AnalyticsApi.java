@@ -63,13 +63,16 @@ public interface AnalyticsApi {
 					@ApiResponse(code = 500, message = "The request is rejected by the NWDAF and more details (not only the ProblemDetails) are returned.", response = ProblemDetailsAnalyticsInfoRequest.class),
 					@ApiResponse(code = 503, message = "Service Unavailable", response = ProblemDetails.class),
 			})
+
     @RequestMapping(value = "/nnwdaf-analyticsinfo/v1/analytics", produces = {"application/json", "application/problem+json"}, method = RequestMethod.GET)
+
     default ResponseEntity<AnalyticsData> getNWDAFAnalytics(
 			@NotNull @ApiParam(value = "Identify the analytics.", required = true) @Valid @RequestParam(value = "event-id", required = true) String eventId,
 			@ApiParam(value = "Identifies the analytics reporting requirement information.") @Valid @RequestParam(value = "ana-req", required = false) String anaReq,
 			@ApiParam(value = "Identify the analytics.") @Valid @RequestParam(value = "event-filter", required = false) String eventFilter,
 			@ApiParam(value = "To filter irrelevant responses related to unsupported features") @Valid @RequestParam(value = "supported-features", required = false) String supportedFeatures,
-			@ApiParam(value = "Identify the target UE information.") @Valid @RequestParam(value = "tgt-ue", required = false) String tgtUe
+			@ApiParam(value = "Identify the target UE information.") @Valid @RequestParam(value = "tgt-ue", required = false) String tgtUe,
+            @ApiParam(value = "Create Dataset with the NWDAF metrics") @Valid @RequestParam(value = "create-dataset", required = false) Boolean createDataset
 	) {
         if (getObjectMapper().isPresent() && getAcceptHeader().isPresent()) {
             if (getAcceptHeader().get().contains("application/json")) {
@@ -123,22 +126,45 @@ public interface AnalyticsApi {
 
                 if (tgtUe != null) {
                     givenTgtUe = InputDataHandler.tgtUeExtractor(tgtUe);
-
                 }
 
                 if (requestedEventId.getEventId().equals("NF_LOAD")) {
+                    if(eventFilter == null) {
+                        log.error("eventFilter is null");
+                        return new ResponseEntity<>(HttpStatus.BAD_REQUEST);
+                    }else{
+                        log.info("starting to prepare answer for NF_LOAD");
+                    }
+
                     List<NfLoadLevelInformation> nfLoadLevelInformation = new NfLoadLevelResponseBuilder().nfLoadLevelInformation(givenEventFilter, givenTgtUe);
+
+                    //System.out.println("nfLoadLevelInformation method called with:");
+                    //System.out.println("Filter: " + eventFilter);
+                    //System.out.println("Target UE: " + tgtUe);
 
                     responseBuilder.setNfLoadLevelInfos(nfLoadLevelInformation);
                 }
 
+                if (requestedEventId.getEventId().equals("NSI_LOAD_LEVEL") && createDataset != null && createDataset) {
+                    log.info("Creating dataset with NWDAF metrics");
+                    new io.nwdaf.analytics.util.PrometheusDataCollector().startCollecting();
+                    System.out.println("NWDAF Analytics API is running. Metrics for the dataset are being collected...");
+
+                    if(eventFilter == null) {
+                        log.error("eventFilter is null");
+                        return new ResponseEntity<>(HttpStatus.BAD_REQUEST);
+                    }else{
+                        log.info("starting to prepare answer for NSI_LOAD_LEVEL");
+                    }
+
+                    List<NfLoadLevelInformation> nfLoadLevelInformation = new NfLoadLevelResponseBuilder().nfLoadLevelInformation(givenEventFilter, givenTgtUe);
+                    responseBuilder.setNfLoadLevelInfos(nfLoadLevelInformation);
+                }
 
                 return new ResponseEntity<>(responseBuilder, HttpStatus.OK);
-
             }
         }
+
         return new ResponseEntity<>(HttpStatus.NOT_IMPLEMENTED);
     }
-
-
 }

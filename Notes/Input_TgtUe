@@ -1,11 +1,10 @@
-{		"anyUe":"",
-		"supis":["",""],
-		"gpsis":["",""],
-		"intGroupIds":["",""]
-	}
-	
-	
-	
+{
+    "anyUe":"",
+	"supis":["",""],
+	"gpsis":["",""],
+	"intGroupIds":["",""]
+}
+
 {
 	"anyUe":"false",
 	"supis":["imsi-111111","imsi-222222"],
@@ -13,3 +12,8 @@
 	"intGroupIds":["",""]
 
 }
+
+{
+    "anyUe":"true"
+}
+
